@@ -11,14 +11,16 @@ on:
         options:
           - "12.1"
           - "14.1"
+          - "16.0"
       RECOVERY_VERSION:
         description: Select Recovery Version
         required: true
-        default: "R12.0-Beta"
+        default: "R12.0"
         type: choice
         options:
-          - "R11.3"
+          - "R12.0"
           - "R12.0-Beta"
+          - "R11.3"
       DEVICE_TREE:
         description: OrangeFox Device Tree
         required: false
@@ -104,7 +106,7 @@ jobs:
             echo "COMMIT_ID=$(git -C "${GITHUB_WORKSPACE}" rev-parse HEAD)" >> "${GITHUB_ENV}"
           fi
 
-          # Ensure 14.1 build does not fail on kernel extraction during VINTF checks.
+          # Ensure 14.1/16.0 build does not fail on kernel extraction during VINTF checks.
           DEV_MK="${DEST}/device.mk"
           if [ -f "${DEV_MK}" ]; then
             if grep -q '^[[:space:]]*PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS[[:space:]]*:=' "${DEV_MK}"; then
@@ -123,44 +125,51 @@ jobs:
         run: |
           cd "${GITHUB_WORKSPACE}/OrangeFox/fox_${{ inputs.MANIFEST_BRANCH }}"
 
-          # Fix intermittent missing module issue.
-          if [ ! -d external/guava ]; then
-            echo "external/guava missing; attempting repo sync for guava..."
-            repo sync -c --no-tags --no-clone-bundle --optimized-fetch external/guava -j4 || true
-          fi
-          if [ ! -d external/guava ]; then
-            echo "repo sync did not provide external/guava; cloning fallback mirror..."
-            if [ "${{ inputs.MANIFEST_BRANCH }}" = "12.1" ]; then
+          echo "Disk usage before build:"
+          df -h
+
+          # Legacy 12.1/14.1 manifests only; fox_16.0 uses the complete managed OrangeFox manifest.
+          if [ "${{ inputs.MANIFEST_BRANCH }}" != "16.0" ]; then
+            # Fix intermittent missing module issue.
+            if [ ! -d external/guava ]; then
+              echo "external/guava missing; attempting repo sync for guava..."
+              repo sync -c --no-tags --no-clone-bundle --optimized-fetch external/guava -j4 || true
+            fi
+            if [ ! -d external/guava ]; then
+              echo "repo sync did not provide external/guava; cloning fallback mirror..."
+              if [ "${{ inputs.MANIFEST_BRANCH }}" = "12.1" ]; then
+                git clone --depth 1 --branch android-platform-12.1.0_r16 https://android.googlesource.com/platform/external/guava external/guava || \
+                git clone --depth 1 --branch android-platform-12.1.0_r16 https://gitlab.com/aosp-mirror-1/platform/external/guava.git external/guava
+              else
+                git clone --depth 1 https://android.googlesource.com/platform/external/guava external/guava || \
+                git clone --depth 1 https://github.com/aosp-mirror/platform_external_guava external/guava
+              fi
+            fi
+
+            # fox_12.1 cannot parse new guava Android.bp property "is_stubs_module"
+            # (introduced in newer AOSP guava). Pin a compatible guava if needed.
+            if [ "${{ inputs.MANIFEST_BRANCH }}" = "12.1" ] && [ -f external/guava/Android.bp ] && grep -q "is_stubs_module" external/guava/Android.bp; then
+              echo "Detected too-new guava for fox_12.1; replacing with android-platform-12.1.0_r16."
+              rm -rf external/guava
               git clone --depth 1 --branch android-platform-12.1.0_r16 https://android.googlesource.com/platform/external/guava external/guava || \
               git clone --depth 1 --branch android-platform-12.1.0_r16 https://gitlab.com/aosp-mirror-1/platform/external/guava.git external/guava
-            else
-              git clone --depth 1 https://android.googlesource.com/platform/external/guava external/guava || \
-              git clone --depth 1 https://github.com/aosp-mirror/platform_external_guava external/guava
             fi
           fi
 
-          # fox_12.1 cannot parse new guava Android.bp property "is_stubs_module"
-          # (introduced in newer AOSP guava). Pin a compatible guava if needed.
-          if [ "${{ inputs.MANIFEST_BRANCH }}" = "12.1" ] && [ -f external/guava/Android.bp ] && grep -q "is_stubs_module" external/guava/Android.bp; then
-            echo "Detected too-new guava for fox_12.1; replacing with android-platform-12.1.0_r16."
-            rm -rf external/guava
-            git clone --depth 1 --branch android-platform-12.1.0_r16 https://android.googlesource.com/platform/external/guava external/guava || \
-            git clone --depth 1 --branch android-platform-12.1.0_r16 https://gitlab.com/aosp-mirror-1/platform/external/guava.git external/guava
-          fi
-
-          echo "Source sanity check (must be R12-capable for 14.1 branch):"
+          echo "Source sanity check:"
           echo "bootable/recovery branch: $(git -C bootable/recovery rev-parse --abbrev-ref HEAD)"
           echo "vendor/recovery branch:   $(git -C vendor/recovery rev-parse --abbrev-ref HEAD)"
           grep -n "FOX_INTERNAL_RELEASE" bootable/recovery/orangefox.mk || true
-          grep -Rsn "FOX_INTERNAL_RELEASE=" vendor/recovery/OrangeFox_*.sh || true
+          grep -Rsn "FOX_INTERNAL_RELEASE=" vendor/recovery/OrangeFox_vendor.sh vendor/recovery/OrangeFox_*.sh 2>/dev/null || true
 
-          if [ "${{ inputs.MANIFEST_BRANCH }}" = "14.1" ] && [ "${{ inputs.RECOVERY_VERSION }}" = "R12.0-Beta" ]; then
+          if [ "${{ inputs.RECOVERY_VERSION }}" = "R12.0" ] || [ "${{ inputs.RECOVERY_VERSION }}" = "R12.0-Beta" ]; then
             if ! grep -q "FOX_INTERNAL_RELEASE := R12" bootable/recovery/orangefox.mk; then
               echo "ERROR: Expected R12 source in bootable/recovery/orangefox.mk, but not found."
               exit 1
             fi
           fi
 
+          export FOX_BUILD_DEVICE="${{ inputs.DEVICE_NAME }}"
           set +e
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
@@ -168,7 +177,9 @@ jobs:
           set -e
           echo "START_TIME=$(date +%s)" >> "${GITHUB_ENV}"
 
-          if [ "${{ inputs.MANIFEST_BRANCH }}" = "14.1" ]; then
+          if [ "${{ inputs.MANIFEST_BRANCH }}" = "16.0" ]; then
+            LUNCH_COMBO="twrp_${{ inputs.DEVICE_NAME }}-bp2a-eng"
+          elif [ "${{ inputs.MANIFEST_BRANCH }}" = "14.1" ]; then
             LUNCH_COMBO="twrp_${{ inputs.DEVICE_NAME }}-ap2a-eng"
           else
             LUNCH_COMBO="twrp_${{ inputs.DEVICE_NAME }}-eng"

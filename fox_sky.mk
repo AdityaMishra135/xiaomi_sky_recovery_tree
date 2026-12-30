@@ -1,4 +1,6 @@
-# Screen Settings 
+# NOTE: OrangeFox does not auto-include fox_<device>.mk; active build flags
+# are exported from vendorsetup.sh (or the build environment).
+# Screen Settings
 OF_SCREEN_H=2460
 OF_STATUS_H=100
 OF_STATUS_INDENT_LEFT=50
@@ -9,7 +11,6 @@ OF_USE_GREEN_LED=0
 OF_QUICK_BACKUP_LIST="/boot;/data;"
 OF_ENABLE_LPTOOLS=1
 OF_NO_TREBLE_COMPATIBILITY_CHECK=1
-OF_ENABLE_LPTOOLS := 1
 OF_OPTIONS_LIST_NUM := 9
 OF_WIPE_METADATA_AFTER_DATAFORMAT=1
 OF_ENABLE_FRP_ADDON := 1

@@ -24,7 +24,12 @@ export FOX_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
 
 # Extras
 export FOX_USE_BASH_SHELL=1
-export FOX_USE_NANO_EDITOR=1
+# Nano is built from source by default on fox_16.0, where FOX_USE_NANO_EDITOR=1 is a build error.
+if [ -f "bootable/recovery/orangefox.mk" ] && grep -q "FOX_USE_NANO_EDITOR is obsolete" bootable/recovery/orangefox.mk; then
+    unset FOX_USE_NANO_EDITOR
+else
+    export FOX_USE_NANO_EDITOR=1
+fi
 export FOX_USE_TAR_BINARY=1
 export FOX_USE_SED_BINARY=1
 export FOX_USE_XZ_UTILS=1
@@ -36,7 +41,9 @@ export ALLOW_MISSING_DEPENDENCIES=true
 export OF_LOOP_DEVICE_ERRORS_TO_LOG=1
 export FOX_INSTALLER_DEBUG_MODE=0
 export OF_DISPLAY_FORMAT_FILESYSTEMS_DEBUG_INFO=1
-export FOX_USE_SPECIFIC_MAGISK_ZIP=~/Magisk/Magisk-v30.7.zip
+# Use the latest bundled Magisk installer from OrangeFox vendor/recovery (main).
+# Uncomment and point to a local zip (e.g. Magisk-v31.1.zip) to override:
+# export FOX_USE_SPECIFIC_MAGISK_ZIP=~/Magisk/Magisk-v31.1.zip
 export FOX_VANILLA_BUILD=1
 export FOX_ENABLE_APP_MANAGER=1
 export FOX_USE_LZ4_BINARY=1
@@ -47,7 +54,6 @@ export FOX_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
 export FOX_ENABLE_KERNELSU_SUPPORT=1
 export FOX_ENABLE_KERNELSU_NEXT_SUPPORT=1
 export FOX_ENABLE_SUKISU_SUPPORT=1
-export FOX_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
 export FOX_ALLOW_EARLY_SETTINGS_LOAD=1
 export OF_DONT_PATCH_ENCRYPTED_DEVICE=1
 export FOX_USE_UPDATED_MAGISKBOOT=1
