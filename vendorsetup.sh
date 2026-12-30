@@ -1,61 +1,79 @@
-export FOX_VIRTUAL_AB_DEVICE=1
-export OF_AB_DEVICE_WITH_RECOVERY_PARTITION=1
-export OF_UNMOUNT_SDCARDS_BEFORE_REBOOT=1
-export OF_SCREEN_H=2340
-export OF_STATUS_H=100
-export OF_STATUS_INDENT_LEFT=50
-export OF_STATUS_INDENT_RIGHT=48
-export OF_HIDE_NOTCH=1
-export OF_CLOCK_POS=1
-export OF_ALLOW_DISABLE_NAVBAR=0
-export OF_DISABLE_MIUI_SPECIFIC_FEATURES=1
-export OF_NO_TREBLE_COMPATIBILITY_CHECK=1
-export OF_ENABLE_FRP_ADDON=1
-export OF_FLASHLIGHT_ENABLE=1
-export OF_FL_PATH1="/tmp/flashlight"
-export OF_USE_GREEN_LED=0
-export OF_DEFAULT_KEYMASTER_VERSION="4.1"
-export OF_DEVICE_WITHOUT_PERSIST=1
-export OF_DEFAULT_TIMEZONE="IST-5:30"  
-export FOX_DELETE_AROMAFM=1
-export OF_MAINTAINER="IRONHIDE"
-export FOX_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
-export FOX_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
+#
+# AERA Recovery R1.0 build variables for Xiaomi sky (Redmi 12 5G / POCO M6 Pro 5G / Redmi Note 12R)
+#
 
-# Extras
-export FOX_USE_BASH_SHELL=1
-# Nano is built from source by default on fox_16.0, where FOX_USE_NANO_EDITOR=1 is a build error.
-if [ -f "bootable/recovery/orangefox.mk" ] && grep -q "FOX_USE_NANO_EDITOR is obsolete" bootable/recovery/orangefox.mk; then
-    unset FOX_USE_NANO_EDITOR
-else
-    export FOX_USE_NANO_EDITOR=1
+FDEVICE="sky"
+
+aera_get_target_device() {
+	local script_path
+	script_path="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+	if echo "$script_path" | grep -q "/$FDEVICE$"; then
+		AERA_BUILD_DEVICE="$FDEVICE"
+	elif echo "$0" | grep -q "$FDEVICE"; then
+		AERA_BUILD_DEVICE="$FDEVICE"
+	fi
+}
+
+if [ -z "$AERA_BUILD_DEVICE" ]; then
+	aera_get_target_device
 fi
-export FOX_USE_TAR_BINARY=1
-export FOX_USE_SED_BINARY=1
-export FOX_USE_XZ_UTILS=1
-export FOX_USE_ZSTD_BINARY=1
-export FOX_ASH_IS_BASH=1
-export OF_REPORT_HARMLESS_MOUNT_ISSUES=1
-export OF_IGNORE_LOGICAL_MOUNT_ERRORS=1
-export ALLOW_MISSING_DEPENDENCIES=true
-export OF_LOOP_DEVICE_ERRORS_TO_LOG=1
-export FOX_INSTALLER_DEBUG_MODE=0
-export OF_DISPLAY_FORMAT_FILESYSTEMS_DEBUG_INFO=1
-# Use the latest bundled Magisk installer from OrangeFox vendor/recovery (main).
-# Uncomment and point to a local zip (e.g. Magisk-v31.1.zip) to override:
-# export FOX_USE_SPECIFIC_MAGISK_ZIP=~/Magisk/Magisk-v31.1.zip
-export FOX_VANILLA_BUILD=1
-export FOX_ENABLE_APP_MANAGER=1
-export FOX_USE_LZ4_BINARY=1
-export FOX_USE_DATE_BINARY=1
-export FOX_USE_BUSYBOX_BINARY=1
-export FOX_SETTINGS_ROOT_DIRECTORY=/data/recovery
-export FOX_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
-export FOX_ENABLE_KERNELSU_SUPPORT=1
-export FOX_ENABLE_KERNELSU_NEXT_SUPPORT=1
-export FOX_ENABLE_SUKISU_SUPPORT=1
-export FOX_ALLOW_EARLY_SETTINGS_LOAD=1
-export OF_DONT_PATCH_ENCRYPTED_DEVICE=1
-export FOX_USE_UPDATED_MAGISKBOOT=1
-export OF_USE_MAGISKBOOT_FOR_ALL_PATCHES=1
-export OF_USE_LZ4_COMPRESSION=1
+
+if [ "$1" = "$FDEVICE" ] || [ "$AERA_BUILD_DEVICE" = "$FDEVICE" ]; then
+	export LC_ALL="C"
+	export ALLOW_MISSING_DEPENDENCIES=true
+	export AERA_AB_DEVICE=1
+	export AERA_VIRTUAL_AB_DEVICE=1
+	export AERA_VANILLA_BUILD=1
+	export AERA_PRODUCT_PREFIX=AERA
+	export AERA_BUILD_STATUS="${AERA_BUILD_STATUS:-Unofficial}"
+	export AERA_BUILD_TYPE="${AERA_BUILD_TYPE:-Beta}"
+	export AERA_MAINTAINER="IRONHIDE"
+	export AERA_DEFAULT_KEYMASTER_VERSION="4.1"
+	export AERA_DEFAULT_TIMEZONE="IST-5:30"
+	export AERA_DEVICE_WITHOUT_PERSIST=1
+	export AERA_DISABLE_MIUI_SPECIFIC_FEATURES=1
+	export AERA_NO_TREBLE_COMPATIBILITY_CHECK=1
+	export AERA_FLASHLIGHT_ENABLE=1
+	export AERA_FL_PATH1="/tmp/flashlight"
+	export AERA_USE_GREEN_LED=0
+	export AERA_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
+	export AERA_RECOVERY_VENDOR_PARTITION="/dev/block/mapper/vendor"
+
+	# Extras
+	export AERA_USE_BASH_SHELL=1
+	export AERA_USE_TAR_BINARY=1
+	export AERA_USE_SED_BINARY=1
+	export AERA_USE_XZ_UTILS=1
+	export AERA_USE_ZSTD_BINARY=1
+	export AERA_USE_LZ4_BINARY=1
+	export AERA_USE_DATE_BINARY=1
+	export AERA_USE_GREP_BINARY=1
+	export AERA_USE_BUSYBOX_BINARY=1
+	export AERA_USE_NANO_EDITOR=1
+	export AERA_ASH_IS_BASH=1
+	export AERA_DELETE_AROMAFM=1
+	export AERA_DELETE_MAGISK_ADDON=1
+	export AERA_USE_UPDATED_MAGISKBOOT=1
+	export AERA_USE_FSCK_EROFS_BINARY=1
+	export AERA_USE_PATCHELF_BINARY=1
+	export AERA_REPORT_HARMLESS_MOUNT_ISSUES=1
+	export AERA_IGNORE_LOGICAL_MOUNT_ERRORS=1
+	export AERA_LOOP_DEVICE_ERRORS_TO_LOG=1
+	export AERA_INSTALLER_DEBUG_MODE=0
+	export AERA_DISPLAY_FORMAT_FILESYSTEMS_DEBUG_INFO=1
+	export AERA_SETTINGS_ROOT_DIRECTORY=/data/recovery
+	export AERA_MISCELLANEOUS_ROOT_DIRECTORY=/sdcard
+	export AERA_ALLOW_EARLY_SETTINGS_LOAD=1
+	export AERA_DONT_PATCH_ENCRYPTED_DEVICE=1
+	export AERA_USE_LZ4_COMPRESSION=1
+
+	# Root Manager (KernelSU / KernelSU Next / SukiSU)
+	export AERA_ENABLE_ROOT_MANAGER=1
+
+	export TARGET_DEVICE_ALT="sky,skyin"
+	export AERA_TARGET_DEVICES="$TARGET_DEVICE_ALT"
+
+	# AERA begins at R1.0; do not append legacy variant or patch suffixes.
+	unset AERA_VARIANT
+	unset AERA_MAINTAINER_PATCH_VERSION
+fi

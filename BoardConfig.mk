@@ -125,28 +125,40 @@ TARGET_SCREEN_WIDTH := 1080
 TARGET_SCREEN_DENSITY := 440
 DEVICE_RESOLUTION := 1080x2460
 
-# TWRP specific build flags
+# AERA Recovery UI & build flags
+AERA_UI_ADAPTIVE_RESOLUTION := true
+AERA_THEME := portrait_hdpi
+AERA_FRAMERATE := 60
+AERA_DEFAULT_LANGUAGE := en
+AERA_EXTRA_LANGUAGES := true
+AERA_BRIGHTNESS_PATH := "/sys/class/backlight/panel0-backlight/brightness"
+AERA_DEFAULT_BRIGHTNESS := 547
+AERA_MAX_BRIGHTNESS := 2047
+AERA_CUSTOM_CPU_TEMP_PATH := "/sys/devices/virtual/thermal/thermal_zone34/temp"
+AERA_SCREEN_BLANK_ON_BOOT := true
+AERA_BACKUP_EXCLUSIONS := /data/fonts/files
+AERA_QCOM_ATS_OFFSET := 1666528204500
+AERA_EXCLUDE_APEX := true
+AERA_EXCLUDE_DEFAULT_USB_INIT := true
+AERA_NO_EXFAT_FUSE := true
+AERA_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true
+AERA_USE_FSCRYPT_POLICY := 2
+AERA_ENABLE_ROOT_MANAGER := 1
+
+# Encryption & tools
+AERA_INCLUDE_CRYPTO := true
+AERA_INCLUDE_CRYPTO_FBE := true
+AERA_INCLUDE_FBE_METADATA_DECRYPT := true
+AERA_INCLUDE_FASTBOOTD := true
+AERA_INCLUDE_REPACKTOOLS := true
+AERA_INCLUDE_RESETPROP := true
+AERA_INCLUDE_LIBRESETPROP := true
+AERA_INCLUDE_LPDUMP := true
+AERA_INCLUDE_LPTOOLS := true
+AERA_INCLUDE_ZSTD := true
 TARGET_RECOVERY_QCOM_RTC_FIX := true
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
-TW_THEME := portrait_hdpi
-TW_BACKUP_EXCLUSIONS := /data/fonts/files
-TW_CUSTOM_CPU_TEMP_PATH := "/sys/devices/virtual/thermal/thermal_zone34/temp"
-TW_BRIGHTNESS_PATH := "/sys/class/backlight/panel0-backlight/brightness"
-TW_DEFAULT_BRIGHTNESS := 547
-TW_MAX_BRIGHTNESS := 2047
-TW_QCOM_ATS_OFFSET := 1666528204500
-TW_EXCLUDE_APEX := true
-TW_EXCLUDE_DEFAULT_USB_INIT := true
-TW_EXTRA_LANGUAGES := true
-TW_FRAMERATE := 60
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
-TW_NO_EXFAT_FUSE := true
-TW_SCREEN_BLANK_ON_BOOT := true
-TW_INCLUDE_RESETPROP := true
-TW_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true
-TW_OVERRIDE_SYSTEM_PROPS := \
+AERA_OVERRIDE_SYSTEM_PROPS := \
     "ro.build.date.utc;ro.bootimage.build.date.utc=ro.build.date.utc;ro.odm.build.date.utc=ro.build.date.utc;ro.product.build.date.utc=ro.build.date.utc;ro.system.build.date.utc=ro.build.date.utc;ro.system_ext.build.date.utc=ro.build.date.utc;ro.vendor.build.date.utc=ro.build.date.utc"
 RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hidl.allocator@1.0.so \
@@ -160,17 +172,11 @@ RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SYSTEM_EXT_SHARED_LIBRARIES)/vendor.display.config@1.0.so \
     $(TARGET_OUT_SYSTEM_EXT_SHARED_LIBRARIES)/vendor.display.config@2.0.so
 
-# Android 14+ / fox_14.1 / fox_16.0 compatibility:
+# Android 14+ / aera-16.0 compatibility:
 # Staged sky KeyMint V1 and vibrator V2 HALs link against *-ndk_platform.so,
 # which AOSP renamed to *-ndk.so on Android 13+.
-ifneq ($(filter 33 34 35 36 37,$(PLATFORM_SDK_VERSION)),)
 TARGET_RECOVERY_DEVICE_MODULES += android.hardware.security.keymint-V1-ndk
 RECOVERY_LIBRARY_SOURCE_FILES += $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.security.keymint-V1-ndk.so
-endif
-
-ifneq ($(filter 36 37,$(PLATFORM_SDK_VERSION)),)
-TW_INCLUDE_ZSTD := true
-endif
 
 BOARD_RECOVERY_IMAGE_PREPARE += \
     mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/system/lib64; \
@@ -186,26 +192,17 @@ BOARD_RECOVERY_IMAGE_PREPARE += \
         fi; \
     done;
 
-TW_LOAD_VENDOR_MODULES := "adsp_loader_dlkm.ko camera.ko leds-qpnp-vibrator-ldo.ko"
-TW_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
+AERA_LOAD_VENDOR_MODULES := "adsp_loader_dlkm.ko camera.ko leds-qpnp-vibrator-ldo.ko"
+AERA_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
 
-# On OrangeFox fox_16.0+ (kernel-less recovery), load the installed ROM's own
-# kernel modules from vendor_dlkm, system_dlkm, and vendor_boot so the same
-# image works across kernel 5.x and 6.x GKI ROMs.
-ifeq ($(shell grep -q OF_LOAD_ROM_MODULES bootable/recovery/Android.mk 2>/dev/null && echo 1),1)
-OF_LOAD_ROM_MODULES := 1
-BOARD_RECOVERY_IMAGE_PREPARE += \
-    mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/lib/modules; \
-    ln -sf /nonexistent_of_load_rom_modules $(TARGET_RECOVERY_ROOT_OUT)/lib/modules/modules.load.recovery;
-endif
+# Haptics
+AERA_SUPPORT_INPUT_AIDL_HAPTICS := true
+AERA_SUPPORT_INPUT_AIDL_HAPTICS_FIX_OFF := true
+AERA_SUPPORT_INPUT_AIDL_HAPTICS_FQNAME := "IVibrator/default"
 
-TW_SUPPORT_INPUT_AIDL_HAPTICS := true
-TW_SUPPORT_INPUT_AIDL_HAPTICS_FIX_OFF := true
-TW_SUPPORT_INPUT_AIDL_HAPTICS_FQNAME := "IVibrator/default"
-
-# TWRP Debug Flags
+# Debug
 TARGET_USES_LOGD := true
-TWRP_INCLUDE_LOGCAT := true
+AERA_INCLUDE_LOGCAT := true
 TARGET_RECOVERY_DEVICE_MODULES += debuggerd
 RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/debuggerd
 TARGET_RECOVERY_DEVICE_MODULES += strace

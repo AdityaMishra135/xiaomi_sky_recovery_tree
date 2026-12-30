@@ -20,32 +20,26 @@
 | Release Date | 2023, August 01 (Global) |
 
 
-# How To Build
+# How To Build (AERA Recovery R1.0)
 
 ### Clone & Sync Source
-Use `16.0` (latest Android 16 complete manifest), `14.1`, or `12.1`:
 ```bash
-mkdir -p ~/OrangeFox_sync
-cd ~/OrangeFox_sync
-git clone https://gitlab.com/OrangeFox/sync.git
-cd sync
-./orangefox_sync.sh --branch 16.0 --path ~/fox_16.0
+mkdir -p ~/android/AERA_16.0
+cd ~/android/AERA_16.0
+repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
+repo sync -c --force-sync --no-clone-bundle --no-tags -j$(nproc)
 ```
 ### Clone Device-tree
 ```bash
-cd ~/fox_16.0
-git clone https://github.com/AdityaMishra135/xiaomi_sky_recovery_tree.git device/xiaomi/sky
+cd ~/android/AERA_16.0
+git clone -b aera https://github.com/AdityaMishra135/xiaomi_sky_recovery_tree.git device/xiaomi/sky
 ```
 ### BUILD!
 ```bash
-cd ~/fox_16.0
-export FOX_BUILD_DEVICE=sky
+cd ~/android/AERA_16.0
+export AERA_BUILD_DEVICE=sky
 export ALLOW_MISSING_DEPENDENCIES=true
 source build/envsetup.sh
-# Lunch combo depends on branch:
-#   fox_16.0 -> lunch twrp_sky-bp2a-eng
-#   fox_14.1 -> lunch twrp_sky-ap2a-eng
-#   fox_12.1 -> lunch twrp_sky-eng
 lunch twrp_sky-bp2a-eng
 mka adbd recoveryimage
 ```
