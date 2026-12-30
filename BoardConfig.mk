@@ -115,6 +115,7 @@ PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
 PLATFORM_SECURITY_PATCH := 2099-12-31
 VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 
+TARGET_OTA_ASSERT_DEVICE := sky,skyin
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_SYSTEM_PROP += $(DEVICE_PATH)/system.prop
 TARGET_BOARD_INFO_FILE := $(DEVICE_PATH)/board-info.txt
@@ -139,6 +140,8 @@ TW_EXCLUDE_DEFAULT_USB_INIT := true
 TW_EXTRA_LANGUAGES := true
 TW_FRAMERATE := 60
 TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
 TW_NO_EXFAT_FUSE := true
 TW_SCREEN_BLANK_ON_BOOT := true
 TW_INCLUDE_RESETPROP := true
@@ -157,8 +160,44 @@ RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SYSTEM_EXT_SHARED_LIBRARIES)/vendor.display.config@1.0.so \
     $(TARGET_OUT_SYSTEM_EXT_SHARED_LIBRARIES)/vendor.display.config@2.0.so
 
+# Android 14+ / fox_14.1 / fox_16.0 compatibility:
+# Staged sky KeyMint V1 and vibrator V2 HALs link against *-ndk_platform.so,
+# which AOSP renamed to *-ndk.so on Android 13+.
+ifneq ($(filter 33 34 35 36 37,$(PLATFORM_SDK_VERSION)),)
+TARGET_RECOVERY_DEVICE_MODULES += android.hardware.security.keymint-V1-ndk
+RECOVERY_LIBRARY_SOURCE_FILES += $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.security.keymint-V1-ndk.so
+endif
+
+ifneq ($(filter 36 37,$(PLATFORM_SDK_VERSION)),)
+TW_INCLUDE_ZSTD := true
+endif
+
+BOARD_RECOVERY_IMAGE_PREPARE += \
+    mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/system/lib64; \
+    for lib in \
+        android.hardware.security.keymint-V1 \
+        android.hardware.security.secureclock-V1 \
+        android.hardware.security.sharedsecret-V1 \
+        android.hardware.vibrator-V2 \
+        android.system.keystore2-V1; do \
+        if [ -e "$(TARGET_RECOVERY_ROOT_OUT)/system/lib64/$${lib}-ndk.so" ] && \
+           [ ! -e "$(TARGET_RECOVERY_ROOT_OUT)/system/lib64/$${lib}-ndk_platform.so" ]; then \
+            ln -sf "$${lib}-ndk.so" "$(TARGET_RECOVERY_ROOT_OUT)/system/lib64/$${lib}-ndk_platform.so"; \
+        fi; \
+    done;
+
 TW_LOAD_VENDOR_MODULES := "adsp_loader_dlkm.ko camera.ko leds-qpnp-vibrator-ldo.ko"
 TW_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
+
+# On OrangeFox fox_16.0+ (kernel-less recovery), load the installed ROM's own
+# kernel modules from vendor_dlkm, system_dlkm, and vendor_boot so the same
+# image works across kernel 5.x and 6.x GKI ROMs.
+ifeq ($(shell grep -q OF_LOAD_ROM_MODULES bootable/recovery/Android.mk 2>/dev/null && echo 1),1)
+OF_LOAD_ROM_MODULES := 1
+BOARD_RECOVERY_IMAGE_PREPARE += \
+    mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/lib/modules; \
+    ln -sf /nonexistent_of_load_rom_modules $(TARGET_RECOVERY_ROOT_OUT)/lib/modules/modules.load.recovery;
+endif
 
 TW_SUPPORT_INPUT_AIDL_HAPTICS := true
 TW_SUPPORT_INPUT_AIDL_HAPTICS_FIX_OFF := true

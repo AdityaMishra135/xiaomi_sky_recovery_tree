@@ -2,6 +2,7 @@
 # Logical partitions
 /system_ext     ext4    system_ext                                                          flags=display=System_EXT
 /vendor_dlkm    ext4    vendor_dlkm                                                         flags=display=Vendor_DLKM
+/system_dlkm    ext4    system_dlkm                                                         flags=display=System_DLKM
 
 # Userdata/Metadata partitions
 /metadata       ext4    /dev/block/by-name/metadata                                         flags=display=Metadata
