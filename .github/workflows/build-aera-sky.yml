@@ -1,0 +1,176 @@
+name: AERA - Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      MANIFEST_BRANCH:
+        description: AERA Recovery Manifest Branch
+        required: true
+        default: "aera-16.0"
+        type: choice
+        options:
+          - "aera-16.0"
+      BUILD_TYPE:
+        description: AERA Build Type
+        required: true
+        default: "Beta"
+        type: choice
+        options:
+          - "Beta"
+          - "Alpha"
+          - "Nightly"
+          - "Stable"
+      BUILD_STATUS:
+        description: AERA Build Status
+        required: true
+        default: "Unofficial"
+        type: choice
+        options:
+          - "Unofficial"
+          - "Official"
+      ROOT_MODULE_KERNELS:
+        description: "Bundled Root Manager KMI versions (e.g. all, 6.1 6.6, 6.12)"
+        required: false
+        default: "all"
+      DEVICE_PATH:
+        description: Specify your Device Path
+        required: true
+        default: "device/xiaomi/sky"
+      DEVICE_NAME:
+        description: Specify your Device Codename
+        required: true
+        default: "sky"
+      BUILD_TARGET:
+        description: Specify your Build Target
+        required: true
+        default: "recovery"
+        type: choice
+        options:
+          - recovery
+          - boot
+          - vendorboot
+
+jobs:
+  build:
+    name: Build AERA by ${{ github.actor }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Clean-up
+        uses: rokibhasansagar/slimhub_actions@main
+
+      - name: Swap Space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 16
+
+      - name: Build Environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 ccache
+          if ! command -v repo >/dev/null 2>&1; then
+            curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /tmp/repo
+            sudo install -m 755 /tmp/repo /usr/local/bin/repo
+          fi
+          git clone https://gitlab.com/OrangeFox/misc/scripts.git -b master /tmp/build-scripts
+          sudo bash /tmp/build-scripts/setup/android_build_env.sh
+
+      - name: Sync AERA Manifest
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/AERA/${{ inputs.MANIFEST_BRANCH }}"
+          cd "${GITHUB_WORKSPACE}/AERA/${{ inputs.MANIFEST_BRANCH }}"
+          git config --global user.name "${{ github.actor }}"
+          git config --global user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b "${{ inputs.MANIFEST_BRANCH }}"
+          repo sync -c --force-sync --no-clone-bundle --no-tags -j"$(nproc)"
+          echo "Disk usage after sync:"
+          df -h
+
+      - name: Prepare Device Tree
+        run: |
+          cd "${GITHUB_WORKSPACE}/AERA/${{ inputs.MANIFEST_BRANCH }}"
+          DEST="./${{ inputs.DEVICE_PATH }}"
+          rm -rf "${DEST}"
+          mkdir -p "${DEST}"
+          rsync -a --delete \
+            --exclude ".git" \
+            --exclude ".github" \
+            --exclude "AERA" \
+            "${GITHUB_WORKSPACE}/" "${DEST}/"
+          echo "COMMIT_ID=$(git -C "${GITHUB_WORKSPACE}" rev-parse HEAD)" >> "${GITHUB_ENV}"
+
+          # Ensure VINTF kernel extraction check does not fail recovery builds.
+          DEV_MK="${DEST}/device.mk"
+          if [ -f "${DEV_MK}" ]; then
+            if grep -q '^[[:space:]]*PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS[[:space:]]*:=' "${DEV_MK}"; then
+              sed -i 's/^[[:space:]]*PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS[[:space:]]*:=.*/PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false/' "${DEV_MK}"
+            else
+              {
+                echo ""
+                echo "PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false"
+              } >> "${DEV_MK}"
+            fi
+          fi
+
+          # Optional Root Manager kernel filter (unset/all keeps every bundled KMI).
+          KERNELS="${{ inputs.ROOT_MODULE_KERNELS }}"
+          if [ -n "${KERNELS}" ] && [ "${KERNELS}" != "all" ]; then
+            echo "" >> "${DEST}/BoardConfig.mk"
+            echo "AERA_ROOT_MODULE_KERNELS := ${KERNELS}" >> "${DEST}/BoardConfig.mk"
+          fi
+
+      - name: Building AERA Recovery
+        run: |
+          cd "${GITHUB_WORKSPACE}/AERA/${{ inputs.MANIFEST_BRANCH }}"
+          export AERA_BUILD_DEVICE="${{ inputs.DEVICE_NAME }}"
+          export AERA_BUILD_TYPE="${{ inputs.BUILD_TYPE }}"
+          export AERA_BUILD_STATUS="${{ inputs.BUILD_STATUS }}"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export BUILD_BROKEN_PLUGIN_VALIDATION=true
+          export LC_ALL="C"
+
+          echo "START_TIME=$(date +%s)" >> "${GITHUB_ENV}"
+          source build/envsetup.sh
+          lunch "twrp_${{ inputs.DEVICE_NAME }}-bp2a-eng"
+          mka adbd "${{ inputs.BUILD_TARGET }}image" \
+            PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS=false \
+            PRODUCT_ENFORCE_VINTF_MANIFEST=false
+
+          PRODUCT_OUT="out/target/product/${{ inputs.DEVICE_NAME }}"
+          echo "Built artifacts in ${PRODUCT_OUT}:"
+          ls -lah "${PRODUCT_OUT}"/AERA*.img "${PRODUCT_OUT}"/AERA*.zip "${PRODUCT_OUT}"/recovery.img "${PRODUCT_OUT}"/boot.img "${PRODUCT_OUT}"/vendorboot.img "${PRODUCT_OUT}"/vendor_boot.img 2>/dev/null || true
+          echo "END_TIME=$(date +%s)" >> "${GITHUB_ENV}"
+
+      - name: Set Release Properties
+        run: |
+          echo "BUILD_DATE=$(date +%Y/%m/%d)" >> "${GITHUB_ENV}"
+          DURATION=$(( END_TIME - START_TIME ))
+          echo "DURATION=$(date -u -d @${DURATION} +'%Mm %Ss')" >> "${GITHUB_ENV}"
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/AERA*.img
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/AERA*.zip
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/recovery.img
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/boot.img
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/vendorboot.img
+            AERA/${{ inputs.MANIFEST_BRANCH }}/out/target/product/${{ inputs.DEVICE_NAME }}/vendor_boot.img
+          name: AERA R1.0 ${{ inputs.BUILD_TYPE }} (${{ inputs.MANIFEST_BRANCH }}) // ${{ env.BUILD_DATE }}
+          tag_name: aera-${{ github.run_id }}
+          body: |
+            ## AERA Recovery R1.0 Build (${{ inputs.BUILD_TYPE }} / ${{ inputs.BUILD_STATUS }})
+            - Device: `${{ inputs.DEVICE_NAME }}`
+            - Branch: `${{ inputs.MANIFEST_BRANCH }}`
+            - Commit: `${{ env.COMMIT_ID }}`
+            - Root Manager kernels: `${{ inputs.ROOT_MODULE_KERNELS }}`
+            - Maintainer: @IRONHIDE
+            - Duration: `${{ env.DURATION }}`
