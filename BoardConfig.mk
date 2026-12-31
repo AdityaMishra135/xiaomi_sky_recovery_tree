@@ -190,7 +190,7 @@ BOARD_RECOVERY_IMAGE_PREPARE += \
            [ ! -e "$(TARGET_RECOVERY_ROOT_OUT)/system/lib64/$${lib}-ndk_platform.so" ]; then \
             ln -sf "$${lib}-ndk.so" "$(TARGET_RECOVERY_ROOT_OUT)/system/lib64/$${lib}-ndk_platform.so"; \
         fi; \
-    done;
+    done
 
 AERA_LOAD_VENDOR_MODULES := "adsp_loader_dlkm.ko camera.ko leds-qpnp-vibrator-ldo.ko"
 AERA_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
