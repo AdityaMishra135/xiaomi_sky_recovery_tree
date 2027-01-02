@@ -23,25 +23,30 @@
 # How To Build
 
 ### Clone & Sync Source
-```
-mkdir -p ~/OrangeFox_XXX
-cd ~/OrangeFox_XXX
+Use `16.0` (latest Android 16 complete manifest), `14.1`, or `12.1`:
+```bash
+mkdir -p ~/OrangeFox_sync
+cd ~/OrangeFox_sync
 git clone https://gitlab.com/OrangeFox/sync.git
 cd sync
-./orangefox_sync.sh --branch XXXX --path ~/fox_XXXX
+./orangefox_sync.sh --branch 16.0 --path ~/fox_16.0
 ```
 ### Clone Device-tree
-```
-cd ~/fox_XXXX/device
-mkdir -p sky
-cd sky
-git clone https://github/device_xiaomi_recovery_tree.git
+```bash
+cd ~/fox_16.0
+git clone https://github.com/AdityaMishra135/xiaomi_sky_recovery_tree.git device/xiaomi/sky
 ```
 ### BUILD!
-```
-cd ~/fox_XX
+```bash
+cd ~/fox_16.0
+export FOX_BUILD_DEVICE=sky
+export ALLOW_MISSING_DEPENDENCIES=true
 source build/envsetup.sh
-lunch twrp_sky-ap2a-eng
+# Lunch combo depends on branch:
+#   fox_16.0 -> lunch twrp_sky-bp2a-eng
+#   fox_14.1 -> lunch twrp_sky-ap2a-eng
+#   fox_12.1 -> lunch twrp_sky-eng
+lunch twrp_sky-bp2a-eng
 mka adbd recoveryimage
 ```
 

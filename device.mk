@@ -42,7 +42,7 @@ PRODUCT_TARGET_VNDK_VERSION := 31
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota.mk)
-AB_OTA_PARTITIONS ?= boot vendor_boot recovery vendor vendor_dlkm odm dtbo vbmeta
+AB_OTA_PARTITIONS ?= boot vendor_boot recovery vendor vendor_dlkm odm dtbo vbmeta vbmeta_system
 PRODUCT_PACKAGES += update_engine \
     update_engine_client \
     update_verifier \

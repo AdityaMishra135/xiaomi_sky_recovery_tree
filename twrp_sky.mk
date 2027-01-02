@@ -16,6 +16,7 @@
 # The below variables will be generated automatically
 
 PRODUCT_RELEASE_NAME := sky
+PRODUCT_PLATFORM := parrot
 
 CUSTOM_VENDOR := $(lastword $(subst /, ,$(firstword $(subst _, ,$(firstword $(MAKEFILE_LIST))))))
 $(call inherit-product, vendor/$(CUSTOM_VENDOR)/config/common.mk)
